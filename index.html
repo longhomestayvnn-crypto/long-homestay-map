@@ -40,18 +40,76 @@
       box-shadow: 0 20px 60px rgba(27, 67, 50, 0.14);
     }
 
+    /* Horizontal scroll ergonomics for desktop mouse */
+    .hide-scroll {
+      cursor: grab;
+    }
+    .hide-scroll.is-dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .hide-scroll::-webkit-scrollbar {
+        display: block;
+        height: 5px;
+      }
+      .hide-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .hide-scroll::-webkit-scrollbar-thumb {
+        background: rgba(27, 67, 50, 0.25);
+        border-radius: 999px;
+      }
+      .hide-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(27, 67, 50, 0.25) transparent;
+      }
+    }
+
     @media (min-width: 768px) {
-      body { padding: 20px 0; }
+      body { padding: 20px 16px; }
       .app-shell {
-        border-radius: 28px;
+        max-width: 960px;
+        border-radius: 24px;
         overflow: hidden;
         min-height: calc(100vh - 40px);
         border: 1px solid rgba(27, 67, 50, 0.12);
       }
       .bottom-nav-wrap {
-        max-width: 480px;
-        border-bottom-left-radius: 28px;
-        border-bottom-right-radius: 28px;
+        max-width: 960px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 100%;
+        border-bottom-left-radius: 24px;
+        border-bottom-right-radius: 24px;
+      }
+      #zonePillsBar {
+        flex-wrap: wrap !important;
+        overflow-x: visible !important;
+        gap: 8px !important;
+        cursor: default;
+      }
+      #zonePillsBar::-webkit-scrollbar { display: none; }
+      #map {
+        height: 460px !important;
+      }
+      #placesList {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      #placesList > * {
+        margin-top: 0 !important;
+      }
+    }
+
+    @media (min-width: 1120px) {
+      .app-shell,
+      .bottom-nav-wrap {
+        max-width: 1040px;
+      }
+      #map {
+        height: 500px !important;
       }
     }
 
@@ -2707,6 +2765,58 @@ Lưu trú: ${cin} → ${cout}
       }
       syncPlacesFromServer();
     });
+  </script>
+
+  <script>
+    (function enableDesktopScrollUX() {
+      // Allow horizontal scroll via mouse wheel & click-drag on .hide-scroll strips
+      document.addEventListener('wheel', function (e) {
+        const strip = e.target.closest('.hide-scroll');
+        if (!strip) return;
+        if (strip.scrollWidth > strip.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          strip.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+
+      let dragEl = null, startX = 0, startScroll = 0, moved = false;
+      document.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        const strip = e.target.closest('.hide-scroll');
+        if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+        dragEl = strip;
+        startX = e.pageX;
+        startScroll = strip.scrollLeft;
+        moved = false;
+      });
+      document.addEventListener('mousemove', function (e) {
+        if (!dragEl) return;
+        const dx = e.pageX - startX;
+        if (Math.abs(dx) > 5) {
+          moved = true;
+          dragEl.classList.add('is-dragging');
+          dragEl.scrollLeft = startScroll - dx;
+        }
+      });
+      document.addEventListener('mouseup', function () {
+        if (!dragEl) return;
+        const el = dragEl;
+        el.classList.remove('is-dragging');
+        if (moved) {
+          const prevent = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+          el.addEventListener('click', prevent, { capture: true, once: true });
+          setTimeout(() => el.removeEventListener('click', prevent, { capture: true }), 50);
+        }
+        dragEl = null;
+      });
+
+      // Keep Leaflet map tiles sized properly when resizing browser window
+      window.addEventListener('resize', function () {
+        if (typeof map !== 'undefined' && map && map.invalidateSize) {
+          setTimeout(() => map.invalidateSize(), 150);
+        }
+      });
+    })();
   </script>
 </body>
 </html>
