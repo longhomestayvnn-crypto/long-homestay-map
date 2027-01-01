@@ -2039,7 +2039,7 @@
         strip.classList.remove('hidden');
         strip.innerHTML = photos.map((ph, idx) => `
           <button data-open-lb="${idx}" class="shrink-0 w-20 h-16 rounded-xl overflow-hidden border-2 border-white/40 hover:border-amber-300 transition">
-            <img src="${escapeHtml(ph.url)}" alt="${escapeHtml(ph.caption || p.code)}" class="w-full h-full object-cover" />
+            <img src="${escapeHtml(resolvePhotoUrl(ph.url, 'w1000'))}" alt="${escapeHtml(ph.caption || p.code)}" class="w-full h-full object-cover" />
           </button>
         `).join('');
         strip.querySelectorAll('[data-open-lb]').forEach(btn => {
@@ -2074,6 +2074,23 @@
       });
     }
 
+    function resolvePhotoUrl(url, size) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      if (s.startsWith('data:')) return s;
+      const sz = size || 'w1200';
+      // Convert blocked Google Drive uc?export=view links or /file/d/ links to embeddable thumbnail URL
+      let m = s.match(/[?&]id=([a-zA-Z0-9_-]{20,})/);
+      if (m && s.includes('drive.google.com')) {
+        return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=' + sz;
+      }
+      m = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{20,})/);
+      if (m) {
+        return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=' + sz;
+      }
+      return s;
+    }
+
     function openPhotoVaultModal(placeId) {
       const p = places.find(x => x.id === placeId);
       if (!p) return;
@@ -2083,7 +2100,7 @@
         const grid = p.photos.length > 0
           ? `<div class="grid grid-cols-2 gap-2">${p.photos.map((ph, idx) => `
               <div class="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50 group">
-                <img src="${escapeHtml(ph.url)}" data-lb-idx="${idx}" class="lb-thumb w-full h-28 object-cover cursor-pointer" alt="${escapeHtml(ph.caption || p.code)}" />
+                <img src="${escapeHtml(resolvePhotoUrl(ph.url, 'w1000'))}" data-lb-idx="${idx}" class="lb-thumb w-full h-28 object-cover cursor-pointer" alt="${escapeHtml(ph.caption || p.code)}" />
                 <div class="p-1.5 bg-white flex items-center justify-between gap-1">
                   <span class="text-[10px] font-semibold text-gray-700 truncate">${escapeHtml(ph.caption || `Ảnh ${idx+1}`)}</span>
                   <button data-del-photo="${idx}" class="del-photo-btn text-red-600 text-[10px] font-bold px-1">✕</button>
@@ -2172,9 +2189,9 @@
       const ph = p.photos[lbState.index];
       document.getElementById('lbUnitTitle').textContent = `${p.code} — ${p.name}`;
       document.getElementById('lbCounter').textContent = `${lbState.index + 1} / ${p.photos.length}`;
-      document.getElementById('lbImage').src = ph.url;
+      document.getElementById('lbImage').src = resolvePhotoUrl(ph.url, 'w1600');
       document.getElementById('lbCaption').textContent = ph.caption || '';
-      document.getElementById('lbDownloadBtn').href = ph.url;
+      document.getElementById('lbDownloadBtn').href = resolvePhotoUrl(ph.url, 'w1600');
       document.getElementById('lightboxOverlay').classList.remove('hidden');
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
